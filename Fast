@@ -1,0 +1,230 @@
+--// FAST OPTIMIZER v2.1 | Fixed & Enhanced
+--// Custom Optimization Script | Bloxstrap Inspired
+--// Language: ENGLISH | Fixes: Initial apply, efficient anti-lag, revert logic, more toggles
+
+local ACCESS_CODE = "FREE_ed1f247cc212db6546b0641693cbcdfa"
+
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")  -- New: For whitelist tags
+
+local player = Players.LocalPlayer
+local workspace = workspace  -- Explicit for clarity
+
+-- ================= SETTINGS =================
+local Settings = {
+	RemoveTextures = true,
+	DisableEffects = true,
+	LowLighting = true,
+	LowRender = true,
+	AntiLagLoop = true
+}
+
+-- ================= GUI =================
+local gui = Instance.new("ScreenGui", player.PlayerGui)
+gui.Name = "FastOptimizerUI"
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.fromScale(0.5, 0.45)
+frame.Position = UDim2.fromScale(0.25, 0.275)
+frame.BackgroundColor3 = Color3.fromRGB(18,18,18)
+frame.Active = true
+frame.Draggable = true
+
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0,18)
+
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.fromScale(1,0.15)
+title.BackgroundTransparency = 1
+title.Text = "FAST OPTIMIZER"
+title.TextColor3 = Color3.fromRGB(220,220,220)
+title.Font = Enum.Font.GothamBold
+title.TextScaled = true
+
+local codeBox = Instance.new("TextBox", frame)
+codeBox.PlaceholderText = "Enter access code"
+codeBox.Size = UDim2.fromScale(0.85,0.13)
+codeBox.Position = UDim2.fromScale(0.075,0.2)
+codeBox.BackgroundColor3 = Color3.fromRGB(30,30,30)
+codeBox.TextColor3 = Color3.new(1,1,1)
+codeBox.ClearTextOnFocus = false
+Instance.new("UICorner", codeBox).CornerRadius = UDim.new(0,12)
+
+local unlock = Instance.new("TextButton", frame)
+unlock.Size = UDim2.fromScale(0.6,0.12)
+unlock.Position = UDim2.fromScale(0.2,0.36)
+unlock.Text = "UNLOCK"
+unlock.BackgroundColor3 = Color3.fromRGB(70,70,70)
+unlock.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner", unlock).CornerRadius = UDim.new(0,12)
+
+-- Container for options
+local options = Instance.new("Frame", frame)
+options.Size = UDim2.fromScale(0.9,0.42)
+options.Position = UDim2.fromScale(0.05,0.52)
+options.BackgroundTransparency = 1
+options.Visible = false
+
+-- New: Status label for feedback
+local status = Instance.new("TextLabel", frame)
+status.Size = UDim2.fromScale(0.8,0.1)
+status.Position = UDim2.fromScale(0.1,0.95)
+status.BackgroundTransparency = 1
+status.Text = ""
+status.TextColor3 = Color3.fromRGB(150,220,150)
+status.Font = Enum.Font.Gotham
+status.TextScaled = true
+
+-- ================= TOGGLE CREATOR =================
+local function createToggle(text, order, callback)
+	local btn = Instance.new("TextButton", options)
+	btn.Size = UDim2.fromScale(1,0.16)  -- Slightly smaller to fit more
+	btn.Position = UDim2.fromScale(0, (order-1)*0.18)  -- Adjusted spacing
+	btn.Text = text .. " : ON"
+	btn.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	btn.TextColor3 = Color3.new(1,1,1)
+	btn.Font = Enum.Font.Gotham
+	btn.TextScaled = true
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0,10)
+
+	local state = true
+	btn.MouseButton1Click:Connect(function()
+		state = not state
+		btn.Text = text .. (state and " : ON" or " : OFF")
+		btn.BackgroundColor3 = state and Color3.fromRGB(40,40,40) or Color3.fromRGB(80,40,40)
+		callback(state)
+		status.Text = text .. (state and " Activated!" or " Deactivated!")
+		task.wait(2)
+		status.Text = ""
+	end)
+	
+	-- New: Apply initial state
+	callback(true)
+	return btn
+end
+
+-- ================= OPTIMIZATION FUNCTIONS (with Revert) =================
+local originalLighting = {  -- New: Store originals for revert
+	GlobalShadows = Lighting.GlobalShadows,
+	Brightness = Lighting.Brightness,
+	EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+	EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+	FogEnd = Lighting.FogEnd
+}
+
+local originalQuality = settings().Rendering.QualityLevel  -- New: For revert
+
+local function removeTextures(state)
+	if state then
+		for _,v in pairs(workspace:GetDescendants()) do
+			if (v:IsA("Texture") or v:IsA("Decal")) and not CollectionService:HasTag(v, "EssentialTexture") then  -- New: Whitelist with tags
+				v.Texture = ""
+				v.Transparency = 1
+			end
+		end
+	else
+		-- Revert: But hard to revert all, so maybe warn or skip full revert
+		warn("Textures cannot be easily reverted - reload game if needed")
+	end
+end
+
+local function disableEffects(state)
+	if state then
+		for _,v in pairs(workspace:GetDescendants()) do
+			if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Explosion") then  -- Added Explosion back
+				v.Enabled = false
+			end
+		end
+		for _,v in pairs(Lighting:GetChildren()) do
+			if v:IsA("PostEffect") then
+				v:Destroy()
+			end
+		end
+	else
+		-- Revert: Hard for destroyed, but can re-enable existing
+		for _,v in pairs(workspace:GetDescendants()) do
+			if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Explosion") then
+				v.Enabled = true
+			end
+		end
+	end
+end
+
+local function lowLighting(state)
+	if state then
+		Lighting.GlobalShadows = false
+		Lighting.Brightness = 1
+		Lighting.EnvironmentDiffuseScale = 0
+		Lighting.EnvironmentSpecularScale = 0
+		Lighting.FogEnd = 1e9
+	else
+		-- New: Revert to originals
+		Lighting.GlobalShadows = originalLighting.GlobalShadows
+		Lighting.Brightness = originalLighting.Brightness
+		Lighting.EnvironmentDiffuseScale = originalLighting.EnvironmentDiffuseScale
+		Lighting.EnvironmentSpecularScale = originalLighting.EnvironmentSpecularScale
+		Lighting.FogEnd = originalLighting.FogEnd
+	end
+end
+
+local function lowRender(state)
+	if state then
+		settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+	else
+		-- New: Revert
+		settings().Rendering.QualityLevel = originalQuality
+	end
+end
+
+local antiLagConnectionWorkspace
+local antiLagConnectionLighting
+local function antiLag(state)
+	if state then
+		-- New: Efficient event-based anti-lag
+		antiLagConnectionWorkspace = workspace.DescendantAdded:Connect(function(v)
+			if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Explosion") then
+				v.Enabled = false
+			end
+		end)
+		antiLagConnectionLighting = Lighting.ChildAdded:Connect(function(v)
+			if v:IsA("PostEffect") then
+				v:Destroy()
+			end
+		end)
+	else
+		-- Revert: Disconnect and re-enable current
+		if antiLagConnectionWorkspace then antiLagConnectionWorkspace:Disconnect() end
+		if antiLagConnectionLighting then antiLagConnectionLighting:Disconnect() end
+		for _,v in pairs(workspace:GetDescendants()) do
+			if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Explosion") then
+				v.Enabled = true
+			end
+		end
+	end
+end
+
+-- ================= UNLOCK =================
+unlock.MouseButton1Click:Connect(function()
+	if codeBox.Text == ACCESS_CODE then
+		unlock.Text = "UNLOCKED"
+		unlock.BackgroundColor3 = Color3.fromRGB(60,120,60)
+		unlock.Active = false  -- New: Disable to prevent multiple clicks
+		options.Visible = true
+		codeBox.Text = ""  -- New: Clear box
+
+		createToggle("Remove Textures",1,removeTextures)
+		createToggle("Disable Effects",2,disableEffects)
+		createToggle("Low Lighting",3,lowLighting)
+		createToggle("Low Render Quality",4,lowRender)
+		createToggle("Anti-Lag Monitor",5,antiLag)  -- New: Toggle for efficient anti-lag
+	else
+		unlock.Text = "INVALID CODE"
+		unlock.BackgroundColor3 = Color3.fromRGB(130,60,60)
+		task.wait(1)
+		unlock.Text = "UNLOCK"
+		unlock.BackgroundColor3 = Color3.fromRGB(70,70,70)
+	end
+end)
+
+-- Remove old Heartbeat loop entirely
